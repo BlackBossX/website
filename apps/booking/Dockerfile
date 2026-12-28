@@ -1,5 +1,5 @@
 # Build context: repo root (see docker-compose.yml)
-FROM node:24-bookworm-slim AS deps
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS deps
 WORKDIR /app
 
 RUN apt-get update \
@@ -11,7 +11,7 @@ COPY apps/website/package.json ./apps/website/
 COPY apps/booking/package.json ./apps/booking/
 RUN npm ci
 
-FROM node:24-bookworm-slim AS builder
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS builder
 WORKDIR /app
 
 RUN apt-get update \
@@ -35,7 +35,7 @@ ENV JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
 WORKDIR /app/apps/booking
 RUN npx prisma generate && npm run build
 
-FROM node:24-bookworm-slim AS runner
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runner
 WORKDIR /app
 
 RUN apt-get update \
@@ -67,7 +67,8 @@ COPY --from=builder /app/apps/booking/jsconfig.json ./apps/booking/jsconfig.json
 COPY --from=builder /app/apps/booking/package.json ./apps/booking/package.json
 
 COPY apps/booking/docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh && chown -R node:node /app
+USER node
 
 WORKDIR /app/apps/booking
 
