@@ -173,6 +173,7 @@ jobs:
           merge-multiple: true
           path: security-reports
       - name: Write redacted scan findings to run summary
+        if: always()
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
