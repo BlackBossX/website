@@ -25,12 +25,12 @@ docker build -f infra/docker/website/Dockerfile -t "tcte-website:$REVISION" .
 for image in "tcte-booking:$REVISION" "tcte-website:$REVISION"; do
   scan_image "${image%%:*}-trivy.json" "$image"
 done
-# Image-reference inspection must never require a production env file.
-export POSTGRES_USER=scan POSTGRES_PASSWORD=scan POSTGRES_DB=scan TCTE_ENV_FILE=/dev/null
-# The database and gateway also ship; scan their exact pinned image references.
-for service in postgres gateway; do
-  image=$(docker compose -f docker-compose.production.yml config --no-env-resolution --format json | jq -r ".services.$service.image")
-  scan_image "$service-trivy.json" "$image"
-done
+# PostgreSQL's rebuilt gosu compiler stage also stays in scan scope.
+docker build --target tools -f infra/docker/postgres/Dockerfile -t "tcte-postgres-tools:$REVISION" .
+scan_image postgres-tools-trivy.json "tcte-postgres-tools:$REVISION"
+docker build -f infra/docker/postgres/Dockerfile -t "tcte-postgres:$REVISION" .
+scan_image postgres-trivy.json "tcte-postgres:$REVISION"
+docker build --target gateway -f infra/docker/website/Dockerfile -t "tcte-gateway:$REVISION" .
+scan_image gateway-trivy.json "tcte-gateway:$REVISION"
 
 exit "$scan_status"

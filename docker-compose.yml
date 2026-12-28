@@ -9,7 +9,9 @@ name: tcte
 
 services:
   postgres:
-    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    build:
+      context: .
+      dockerfile: infra/docker/postgres/Dockerfile
     restart: unless-stopped
     ports:
       # Host access for `npm run dev:booking` against compose Postgres
@@ -64,7 +66,10 @@ services:
       - tcte
 
   gateway:
-    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    build:
+      context: .
+      dockerfile: infra/docker/website/Dockerfile
+      target: gateway
     restart: unless-stopped
     depends_on:
       - website

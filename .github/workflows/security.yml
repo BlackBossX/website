@@ -128,6 +128,9 @@ jobs:
           REVISION: ${{ github.sha }}
         run: bash scripts/ci/build-images.sh
       - name: Smoke test complete stack against ephemeral database
+        # Exercise the stack even when the advisory scan failed. The failed scan
+        # still fails this job and the required gate; no release can be packaged.
+        if: ${{ !cancelled() }}
         env:
           REVISION: ${{ github.sha }}
         run: bash scripts/ci/smoke-stack.sh
@@ -137,7 +140,7 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           mkdir -p release
-          docker save "tcte-booking:$REVISION" "tcte-website:$REVISION" | gzip > release/images.tar.gz
+          docker save "tcte-booking:$REVISION" "tcte-website:$REVISION" "tcte-postgres:$REVISION" "tcte-gateway:$REVISION" | gzip > release/images.tar.gz
           cp docker-compose.production.yml release/compose.yml
           cp infra/docker/gateway/nginx.conf release/gateway.conf
           cp scripts/ci/deploy-remote.sh release/deploy.sh

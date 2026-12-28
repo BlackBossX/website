@@ -13,7 +13,7 @@ spec.loader.exec_module(report)
 class SecurityReportTests(unittest.TestCase):
     def fixtures(self):
         reports = {'npm-audit.json': {'vulnerabilities': {}}, 'semgrep.json': {'results': [], 'errors': []}, 'history-secrets.json': [], 'current-secrets.json': []}
-        for name in ('booking-deps', 'booking-builder', 'website-build', 'tcte-booking', 'tcte-website', 'postgres', 'gateway'):
+        for name in ('booking-deps', 'booking-builder', 'website-build', 'tcte-booking', 'tcte-website', 'postgres-tools', 'postgres', 'gateway'):
             reports[f'{name}-trivy.json'] = {'Results': []}
         jobs = {name: 'success' for name in report.EXPECTED}
         return jobs, reports

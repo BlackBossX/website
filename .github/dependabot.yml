@@ -21,6 +21,7 @@ updates:
     directories:
       - /apps/booking
       - /infra/docker/website
+      - /infra/docker/postgres
     cooldown:
       default-days: 7
     schedule:

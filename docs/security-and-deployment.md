@@ -35,7 +35,7 @@ Merge these files into the default branch before expecting scheduled checks, Dep
 - Gitleaks 8.30.1 scans all fetched history and current files with redacted reports. A synthetic deleted-token drill verifies history detection and output redaction. `.gitleaks.toml` only exempts three exact `replace_me...` template strings verified in old example files; it does not exempt paths or actual secrets.
 - Semgrep CE runs JavaScript, OWASP, Docker and GitHub Actions rules. The scanner image is digest-pinned; community rule packs are live inputs. Rule-download errors, partial parsing and findings fail the job. The nginx host-map source has one rule-specific annotation: all emitted hosts are literal allowlist values and the empty default is rejected; unvalidated host forwarding is not suppressed elsewhere.
 - Node 24 locked installs, unit and PostgreSQL transaction tests, lint, both production builds and actionlint 1.7.12 validate code and workflows.
-- Trivy 0.77.0 downloads its advisory database and checks booking dependency/builder/runtime stages, website builder/runtime, PostgreSQL and the gateway. High/Critical findings, including unfixed findings, block deployment. OS package repositories and scanner advisory feeds are moving inputs. Scanner download/checksum/database errors block release.
+- Trivy 0.77.0 downloads its advisory database and checks booking dependency/builder/runtime stages, website builder/runtime, the gosu compiler stage, PostgreSQL and the gateway. High/Critical findings, including unfixed findings, block deployment. OS package repositories and scanner advisory feeds are moving inputs. Scanner download/checksum/database errors block release.
 - A complete Docker stack smoke test checks `/`, `/book`, `/login`, the public API, and the anonymous staff API boundary.
 - **Security gate** always evaluates all five prerequisite jobs. Missing, failed, cancelled or skipped prerequisites cannot pass. Reports are retained as Actions artifacts. Jobs have read-only repository permissions, time limits and no production secrets. Actions use verified full commit pins; scanner archives use verified SHA-256 checksums.
 
@@ -101,7 +101,7 @@ Local checks do not prove hosted Actions or deployment succeeded. Docker socket 
 
 ## PR findings table and workflow repair
 
-Each Security run now writes a **Security scan findings** table to the run summary, including the source commit, run link, tool status and finding counts. Container findings are collected for all seven images/stages, with a failing exit retained if any scanner fails or detects High/Critical issues. Incomplete reports never display as clean.
+Each Security run now writes a **Security scan findings** table to the run summary, including the source commit, run link, tool status and finding counts. Container findings are collected for all eight images/stages, with a failing exit retained if any scanner fails or detects High/Critical issues. Incomplete reports never display as clean.
 
 The **Security findings comment** workflow updates one `github-actions[bot]` comment per open PR. It runs on `workflow_run` from the protected default branch, checks out its own immutable trusted workflow revision, verifies the source run/attempt and current PR head, and reads only bounded JSON artifacts from that run. It does not execute or check out PR code with a write token. Secret report fields and diagnostic messages are never copied into comments; artifact redirects do not receive GitHub credentials. Python regression tests cover missing/error reports, redaction, unsafe ZIP entries and false clean results.
 
@@ -112,3 +112,16 @@ Run `python3 scripts/ci/security-report.test.py` to test the reporter and run ac
 The original container report also found real High/Critical issues in Debian 12 packages and npm's bundled `tar`/`promzard` under `/usr/local/lib/node_modules/npm`. Those are separate from the clean application lockfile. The gate remains blocking: no ignore-unfixed flag, severity increase or advisory suppression was added. Debian's tracker marks several current stable-branch findings unpatched (for example CVE-2026-91094 and CVE-2026-146838), and the inspected npm 12.2.3 manifest still depends on tar 7.x. A supported, tested image/tooling remediation is required before production deployment; merely fixing workflow syntax does not clear these advisories.
 
 Primary references: [Debian dpkg status](https://security-tracker.debian.org/tracker/CVE-2026-91094), [Debian glibc status](https://security-tracker.debian.org/tracker/CVE-2026-146838), [npm CLI manifest](https://github.com/npm/cli/blob/latest/package.json).
+
+
+## Container remediation
+
+The website and gateway now share a patched nginx stage. Alpine's BusyBox family is upgraded to at least `1.37.0-r35`, covering the reported BusyBox advisories while retaining Alpine 3.24 and the existing nginx version. The gateway is built, scanned and promoted as `tcte-gateway:<revision>` instead of deploying the unpatched upstream image directly.
+
+The PostgreSQL image retains the exact PostgreSQL 17/Debian base and database layout. Its `gosu` 1.20 helper is rebuilt from upstream commit `29b939aa5bd4dc588af765b8248f6e39150d2565` with Go 1.27.5; the original official binary was built with Go 1.24.6 and contributed 30 standard-library advisories. The source archive is SHA-256 pinned, upstream module checksums are verified, CGO is disabled as in upstream builds, and binary version/user-switch checks run during the Docker build. The compiler stage is also vulnerability-scanned. This rebuild does not upgrade PostgreSQL or migrate its database format.
+
+All four runtime images (booking, website, PostgreSQL and gateway) are saved into the verified release archive and promoted unchanged. The temporary full-stack smoke test runs even when advisory scans fail, so patched PostgreSQL initialization, migrations, routing and application health can be tested independently. Failed scans still fail the container job and the security gate; production promotion remains blocked.
+
+Dependabot monitors the new PostgreSQL Dockerfile's base images. The gosu source commit/archive checksum requires review when upstream releases change. Remaining Debian and npm-tooling findings are still reported; rebuilding one helper and patching BusyBox is not a claim that all container advisories are resolved.
+
+Vendor evidence: [Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json), [gosu 1.20 source](https://github.com/tianon/gosu/tree/29b939aa5bd4dc588af765b8248f6e39150d2565), [Go downloads and checksums](https://go.dev/dl/).

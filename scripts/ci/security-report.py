@@ -50,7 +50,7 @@ def count_findings(reports, tool):
             return None
         return len(value['results'])
     if tool == 'containers':
-        expected = ('booking-deps', 'booking-builder', 'website-build', 'tcte-booking', 'tcte-website', 'postgres', 'gateway')
+        expected = ('booking-deps', 'booking-builder', 'website-build', 'tcte-booking', 'tcte-website', 'postgres-tools', 'postgres', 'gateway')
         available = [reports.get(f'{n}-trivy.json') for n in expected]
         present = [v for v in available if isinstance(v, dict) and isinstance(v.get('Results'), list)]
         count = sum(len(r.get('Vulnerabilities') or []) for v in present for r in v['Results'])
