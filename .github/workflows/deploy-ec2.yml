@@ -62,6 +62,14 @@ jobs:
           chmod 600 "$RUNNER_TEMP/ssh/"*
           options=(-i "$RUNNER_TEMP/ssh/key" -o "UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15)
           remote="/opt/tcte/releases/$REVISION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          ssh "${options[@]}" "$EC2_USER@$EC2_HOST" "mkdir -p '$remote'"
+          ssh "${options[@]}" "$EC2_USER@$EC2_HOST" bash -s -- "$remote" <<'REMOTE'
+          set -euo pipefail
+          mkdir -p -- "$1"
+          REMOTE
           scp "${options[@]}" release/* "$EC2_USER@$EC2_HOST:$remote/"
-          ssh "${options[@]}" "$EC2_USER@$EC2_HOST" "cd '$remote' && sha256sum --check --status SHA256SUMS && bash deploy.sh"
+          ssh "${options[@]}" "$EC2_USER@$EC2_HOST" bash -s -- "$remote" <<'REMOTE'
+          set -euo pipefail
+          cd -- "$1"
+          sha256sum --check --status SHA256SUMS
+          bash deploy.sh
+          REMOTE

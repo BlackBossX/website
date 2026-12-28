@@ -97,3 +97,18 @@ Local checks do not prove hosted Actions or deployment succeeded. Docker socket 
 - Gitleaks full history scan passed after exact template-placeholder exceptions; the deleted synthetic-token/redaction drill passed.
 - Container builds/scans and Docker stack smoke tests were not executed locally because the Docker socket is unavailable. A local Trivy advisory database download exhausted available disk space; task-created caches were removed, and no clean Trivy result is claimed. The new PostgreSQL transaction integration suite could not run here because even temporary Unix socket creation is prohibited; CI provisions PostgreSQL and requires it.
 - Hosted workflow results, protected environment/ruleset settings, live PayHere sandbox testing and EC2 deployment remain to be verified after push and owner-side setup. No push, merge or production deployment was performed.
+
+
+## PR findings table and workflow repair
+
+Each Security run now writes a **Security scan findings** table to the run summary, including the source commit, run link, tool status and finding counts. Container findings are collected for all seven images/stages, with a failing exit retained if any scanner fails or detects High/Critical issues. Incomplete reports never display as clean.
+
+The **Security findings comment** workflow updates one `github-actions[bot]` comment per open PR. It runs on `workflow_run` from the protected default branch, checks out its own immutable trusted workflow revision, verifies the source run/attempt and current PR head, and reads only bounded JSON artifacts from that run. It does not execute or check out PR code with a write token. Secret report fields and diagnostic messages are never copied into comments; artifact redirects do not receive GitHub credentials. Python regression tests cover missing/error reports, redaction, unsafe ZIP entries and false clean results.
+
+GitHub only registers `workflow_run` listeners on the default branch. This comment publisher therefore requires a reviewed merge to `main` before it can publish automatically, including for fork PRs. Until then the run summary is available, and a maintainer can share its findings in the PR. No write token or production secret is granted to the PR scan jobs.
+
+Run `python3 scripts/ci/security-report.test.py` to test the reporter and run actionlint with ShellCheck available. The initial hosted workflow passed Node tests, PostgreSQL transaction tests, lint, both production builds, npm audit, Gitleaks and Semgrep. Its workflow lint failure was SC2029 in the SSH deployment commands; those commands now use a literal remote script with a validated positional directory argument, and pass actionlint with ShellCheck 0.12.0 enabled.
+
+The original container report also found real High/Critical issues in Debian 12 packages and npm's bundled `tar`/`promzard` under `/usr/local/lib/node_modules/npm`. Those are separate from the clean application lockfile. The gate remains blocking: no ignore-unfixed flag, severity increase or advisory suppression was added. Debian's tracker marks several current stable-branch findings unpatched (for example CVE-2026-91094 and CVE-2026-146838), and the inspected npm 12.2.3 manifest still depends on tar 7.x. A supported, tested image/tooling remediation is required before production deployment; merely fixing workflow syntax does not clear these advisories.
+
+Primary references: [Debian dpkg status](https://security-tracker.debian.org/tracker/CVE-2026-91094), [Debian glibc status](https://security-tracker.debian.org/tracker/CVE-2026-146838), [npm CLI manifest](https://github.com/npm/cli/blob/latest/package.json).
