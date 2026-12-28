@@ -1,4 +1,6 @@
-# Keep PostgreSQL 17 and its Debian ABI/data layout. Rebuild only gosu's stale Go runtime.
+# Keep PostgreSQL 17. Alpine has published fixes for the current High findings;
+# the Debian 17 image still carries unfixed OS advisories that block the scan.
+# Rebuild gosu's stale Go runtime, and upgrade the Alpine packages.
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS tools
 RUN apk upgrade --no-cache
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
@@ -14,6 +16,7 @@ RUN tar -xzf /tmp/gosu.tar.gz --strip-components=1 -C /src \
   && /out/gosu nobody id \
   && go version -m /out/gosu
 
-FROM postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+FROM postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+RUN apk upgrade --no-cache
 COPY --from=tools --chmod=0755 /out/gosu /usr/local/bin/gosu
 RUN gosu --version && gosu nobody id

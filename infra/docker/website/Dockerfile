@@ -1,6 +1,11 @@
 # Build context: repo root
-FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
+# The builder is scanned too, so it uses the same Alpine Node base and drops npm
+# after the production build. The runtime images stay on patched nginx Alpine.
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS build
 WORKDIR /app
+
+RUN apk upgrade --no-cache \
+  && apk add --no-cache libc6-compat
 
 COPY package.json package-lock.json ./
 COPY apps/website/package.json ./apps/website/
@@ -13,7 +18,9 @@ ARG VITE_BOOKING_URL=/book
 ENV VITE_BOOKING_URL=$VITE_BOOKING_URL
 
 WORKDIR /app/apps/website
-RUN npm run build
+RUN npm run build \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS web-server
 # Apply Alpine's fixes for CVE-2026-140044, CVE-2026-38754 and CVE-2025-60876.
